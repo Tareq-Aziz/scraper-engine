@@ -1,0 +1,28 @@
+[
+  {
+    "id": "secure_area_check",
+    "name": "Secure Area Monitor",
+    "cronExpression": "*/1 * * * *",
+    "jobType": "scrape",
+    "payload": {
+      "siteKey": "test_site",
+      "scrapeConfig": {
+        "url": "https://the-internet.herokuapp.com/secure",
+        "actions": [
+          {
+            "type": "extract_text",
+            "name": "heading",
+            "selector": "h2"
+          },
+          {
+            "type": "extract_text",
+            "name": "message",
+            "selector": ".subheader"
+          }
+        ]
+      }
+    },
+    "enabled": false,
+    "createdAt": "2026-04-06T02:43:04.591Z"
+  }
+]

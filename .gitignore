@@ -1,0 +1,16 @@
+# Environment variables (NEVER push to GitHub)
+.env
+
+# Dependencies
+node_modules/
+
+# PM2 logs
+logs/
+*.log
+
+# Sessions (browser session data)
+sessions/
+
+# OS files
+.DS_Store
+Thumbs.db
