@@ -108,19 +108,16 @@ class SessionManager {
   // Logged-in context দিয়ে scraping করো
   async scrape(siteKey, scrapeConfig) {
     const { url, actions, useProxy = false } = scrapeConfig; // useProxy add
+    
+    const sessionPath = this.hasSession(siteKey)
+      ? this._sessionPath(siteKey)
+      : null;
+    logger.info(
+      `🕷️ Scraping ${sessionPath ? "with session" : "without session"}: ${siteKey} → ${url}`,
+    );
 
-    if (!this.hasSession(siteKey)) {
-      return {
-        success: false,
-        message: `No session found for ${siteKey}. Please login first.`,
-      };
-    }
-
-    const sessionPath = this._sessionPath(siteKey);
-    logger.info(`🕷️ Scraping with session: ${siteKey} → ${url}`);
-
-    // useProxy pass করো
     const context = await browserManager.createContext(sessionPath, useProxy);
+
     const page = await context.newPage();
     
     try {
