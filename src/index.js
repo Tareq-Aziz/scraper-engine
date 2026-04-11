@@ -1,17 +1,17 @@
-import 'dotenv/config';
-import express from 'express';
-import apiRoutes from './routes/api.js';
-import { browserManager } from './browser/browserManager.js';
-import { schedulerManager } from './scheduler/schedulerManager.js';
-// এই import top এ add করুন
-import { proxyManager } from './proxy/proxyManager.js';
-import logger from './utils/logger.js';
+import "dotenv/config";
+import express from "express";
+import apiRoutes from "./routes/api.js";
+import { browserManager } from "./browser/browserManager.js";
+import { schedulerManager } from "./scheduler/schedulerManager.js";
+import { proxyManager } from "./proxy/proxyManager.js";
+import { testConnection } from "./db/supabase.js";
+import logger from "./utils/logger.js";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
 // Middleware
-app.use(express.json({ limit: '10mb' }));
+app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true }));
 
 // Request logging
@@ -21,11 +21,11 @@ app.use((req, res, next) => {
 });
 
 // Routes
-app.use('/api', apiRoutes);
+app.use("/api", apiRoutes);
 
 // 404 handler
 app.use((req, res) => {
-  res.status(404).json({ success: false, message: 'Route not found' });
+  res.status(404).json({ success: false, message: "Route not found" });
 });
 
 // Error handler
@@ -37,7 +37,12 @@ app.use((err, req, res, next) => {
 // Server start
 app.listen(PORT, async () => {
   logger.info(`🚀 Scraper Engine running on port ${PORT}`);
-  logger.info(`📡 API Secret: ${process.env.API_SECRET ? '✅ Set' : '❌ Not set!'}`);
+  logger.info(
+    `📡 API Secret: ${process.env.API_SECRET ? "✅ Set" : "❌ Not set!"}`,
+  );
+
+  // Database connection test করো
+  await testConnection();
 
   // Browser pre-launch করো
   await browserManager.launch();
@@ -52,8 +57,8 @@ app.listen(PORT, async () => {
 });
 
 // Graceful shutdown
-process.on('SIGINT', async () => {
-  logger.info('🔴 Shutting down...');
+process.on("SIGINT", async () => {
+  logger.info("🔴 Shutting down...");
   await browserManager.close();
   process.exit(0);
 });

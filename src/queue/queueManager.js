@@ -1,6 +1,8 @@
 import { Queue, Worker, QueueEvents } from "bullmq";
 import { sessionManager } from "../session/sessionManager.js";
 import { aiProcessor } from "../ai/aiProcessor.js";
+import { scrapedDataModel } from "../db/models/scrapedData.js";
+import { jobHistoryModel } from "../db/models/jobHistory.js";
 import logger from "../utils/logger.js";
 
 // Redis connection config
@@ -29,16 +31,22 @@ const queueEvents = new QueueEvents("scraper-jobs", {
   connection: redisConnection,
 });
 
-queueEvents.on("completed", ({ jobId }) => {
+queueEvents.on("completed", async ({ jobId, returnvalue }) => {
   logger.info(`✅ Job completed: ${jobId}`);
+  // Database এ save করো
+  await jobHistoryModel.markCompleted(jobId, returnvalue);
 });
 
-queueEvents.on("failed", ({ jobId, failedReason }) => {
+queueEvents.on("failed", async ({ jobId, failedReason }) => {
   logger.error(`❌ Job failed: ${jobId} → ${failedReason}`);
+  // Database এ save করো
+  await jobHistoryModel.markFailed(jobId, failedReason);
 });
 
-queueEvents.on("active", ({ jobId }) => {
+queueEvents.on("active", async ({ jobId }) => {
   logger.info(`⚙️ Job started: ${jobId}`);
+  // Database এ track করো
+  await jobHistoryModel.markStarted(jobId);
 });
 
 // ── Worker — job process করবে ─────────────────────────────────
@@ -66,16 +74,25 @@ export const scraperWorker = new Worker(
         if (!result.success) throw new Error(result.message);
 
         // aiConfig দেওয়া থাকলে automatically AI process করো
+        let aiResult = null;
         if (aiConfig && aiConfig.enabled) {
-          const aiResult = await aiProcessor.process(
+          aiResult = await aiProcessor.process(
             result.data,
             aiConfig.promptType || "clean_and_structure",
             aiConfig.customPrompt || null,
           );
-          return { ...result, ai: aiResult };
         }
 
-        return result;
+        // Database এ save করো
+        await scrapedDataModel.create({
+          jobId: job.id,
+          siteKey,
+          url: scrapeConfig.url,
+          data: result.data,
+          aiProcessed: aiResult?.data || null,
+        });
+
+        return aiResult ? { ...result, ai: aiResult } : result;
       }
 
       // AI Scrape job — scrape + AI একসাথে
@@ -92,6 +109,15 @@ export const scraperWorker = new Worker(
           aiConfig.promptType || "clean_and_structure",
           aiConfig.customPrompt || null,
         );
+
+        // Step 3: Database এ save করো
+        await scrapedDataModel.create({
+          jobId: job.id,
+          siteKey,
+          url: scrapeConfig.url,
+          data: scrapeResult.data,
+          aiProcessed: aiResult.data,
+        });
 
         return {
           success: true,
@@ -146,6 +172,15 @@ export async function addJob(type, payload, options = {}) {
   );
 
   logger.info(`📥 Job added [${type}]: ${job.id}`);
+
+  // Database এ job history তৈরি করো
+  await jobHistoryModel.create({
+    jobId: job.id,
+    jobType: type,
+    siteKey: payload.siteKey || null,
+    payload,
+  });
+
   return job;
 }
 
